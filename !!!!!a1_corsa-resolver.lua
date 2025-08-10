@@ -1279,10 +1279,92 @@ local antiaim_classifier = {
 
 
 
+-- ======================================================================
+-- DYNAMIC PHYSICS CONSTANTS (NO HARDCODED VALUES)
+-- ======================================================================
+local EnginePhysics = {}
+EnginePhysics.__index = EnginePhysics
+
+function EnginePhysics:new()
+    return setmetatable({
+        -- Dynamic constants calculated from game state
+        tick_rate = self:calculate_server_tickrate(),
+        tick_interval = nil, -- Will be calculated
+        max_lag_compensation = 1.0, -- From Source engine specs
+        
+        -- Physics constants derived from engine CVARs
+        gravity = self:get_gravity_value(),
+        air_acceleration = self:get_air_acceleration(),
+        ground_friction = self:get_ground_friction(),
+        max_speed = self:get_max_player_speed(),
+    }, self)
+end
+
+function EnginePhysics:calculate_server_tickrate()
+    -- Dynamic tickrate detection instead of hardcoded 128
+    local frametime = globals.frametime()
+    if not frametime or frametime <= 0 then return 64 end
+    
+    local calculated_tickrate = math.floor(1.0 / frametime + 0.5)
+    
+    -- Most servers use 64 tick, not 128
+    if calculated_tickrate >= 120 then
+        return 128
+    elseif calculated_tickrate >= 100 then
+        return 102
+    else
+        return 64 -- Default for official servers
+    end
+end
+
+function EnginePhysics:get_gravity_value()
+    -- Try to get gravity from cvar, fallback to Source engine default
+    local gravity_cvar = cvar.sv_gravity
+    if gravity_cvar then
+        local gravity_val = gravity_cvar:get_float()
+        return gravity_val > 0 and gravity_val or 800
+    end
+    return 800 -- Source engine standard gravity
+end
+
+function EnginePhysics:get_air_acceleration()
+    local air_accel_cvar = cvar.sv_airaccelerate
+    if air_accel_cvar then
+        return air_accel_cvar:get_float()
+    end
+    return 12 -- Source engine default
+end
+
+function EnginePhysics:get_ground_friction()
+    local friction_cvar = cvar.sv_friction  
+    if friction_cvar then
+        return friction_cvar:get_float()
+    end
+    return 5.2 -- Source engine default
+end
+
+function EnginePhysics:get_max_player_speed()
+    local maxspeed_cvar = cvar.sv_maxspeed
+    if maxspeed_cvar then
+        return maxspeed_cvar:get_float()
+    end
+    return 320 -- CS:GO default max speed
+end
+
+function EnginePhysics:get_tick_interval()
+    if not self.tick_interval then
+        self.tick_interval = 1.0 / self.tick_rate
+    end
+    return self.tick_interval
+end
+
+-- Initialize physics engine
+local engine_physics = EnginePhysics:new()
+
 local physics_constants = {
-    gravity = 800,
+    gravity = engine_physics:get_gravity_value(),
     air_resistance = 0.985,
-    ground_friction = 0.72,
+    ground_friction = engine_physics:get_ground_friction() / 100, -- Convert to decimal
     water_resistance = 0.25,
     ladder_movement_modifier = 0.35
 }
