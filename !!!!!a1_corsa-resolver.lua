@@ -1357,7 +1357,47 @@ function MathematicalAntiaimClassifier:create_default_classification()
         pattern_strength = 0
     }
 end
+
+local antiaim_classifier = {
+    patterns = {
+            },
+
+    -- Dynamic classification based on network data and angle patterns
+    classify_antiaim = function(self, angle_analysis, network_analysis)
+        local classification = {
+            type = "unknown",
+            confidence = 0,
+            correction_base = 10,
+            correction_multiplier = 8,
+            network_influenced = false,
+            pattern_strength = 0
+        }
+        
+        local best_match_score = 0
+        local best_match_type = "unknown"
+        local best_pattern_data = nil
+        
+        for pattern_name, pattern_data in pairs(self.patterns) do
+            local score = 0
+            local checks_passed = 0
+            local total_checks = 0
             
+            -- Angle variance analysis
+            if pattern_data.angle_variance_min then
+                total_checks = total_checks + 1
+                if angle_analysis.avg_change >= pattern_data.angle_variance_min then
+                    score = score + 0.25
+                    checks_passed = checks_passed + 1
+                end
+            end
+            
+            if pattern_data.angle_variance_max then
+                total_checks = total_checks + 1
+                if angle_analysis.avg_change <= pattern_data.angle_variance_max then
+                    score = score + 0.25
+                    checks_passed = checks_passed + 1
+                end
+            end
             -- Direction change rate analysis
             if pattern_data.direction_change_rate_min then
                 total_checks = total_checks + 1
